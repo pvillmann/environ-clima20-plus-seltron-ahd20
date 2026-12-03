@@ -1,6 +1,6 @@
 # Environ CLIMA 20 PLUS+ (Seltron AHD20) – Modbus ASCII über USB
 
-Auslesen und Einstellen des Heizkreis- und Mischerreglers **Environ CLIMA 20 PLUS+** (Hersteller Environ, baugleich **Seltron AHD20**) über seine Micro-USB-Buchse – mit einem PC oder mit einem ESP32-S3 und ESPHome/Home Assistant.
+Auslesen und Einstellen des Heizkreis- und Mischerreglers **Environ CLIMA 20 PLUS+** (Hersteller Environ, baugleich **Seltron AHD20** und **COSMO CWR7**) über seine Micro-USB-Buchse – mit einem PC oder mit einem ESP32-S3 und ESPHome/Home Assistant.
 
 Der Hersteller dokumentiert die Schnittstelle nicht. Alles hier wurde durch Register-Scans und gezieltes Umstellen am Regler herausgefunden.
 
@@ -9,6 +9,7 @@ Der Hersteller dokumentiert die Schnittstelle nicht. Alles hier wurde durch Regi
 | Pfad | Inhalt |
 |---|---|
 | [`docs/Registerliste.md`](docs/Registerliste.md) | Registerkarte: Messwerte, Sollwerte, Bitfelder, Einstellparameter, Schreiben |
+| [`docs/Parameterliste.md`](docs/Parameterliste.md) | alle Menüparameter S1–S3, P1–P3, F1 mit Register, Faktor und Grenzen |
 | [`esphome/clima-esp-s3.yaml`](esphome/clima-esp-s3.yaml) | ESPHome-Firmware für einen ESP32-S3 als USB-Host, mit Home-Assistant-Entitäten und Schreibfunktion |
 | [`tools/clima_scan.py`](tools/clima_scan.py) | Register-Scanner für den PC (nur lesen) |
 | [`tools/clima_write_test.py`](tools/clima_write_test.py) | kontrollierter Schreibtest für den PC (nur R8, mit Bestätigung) |

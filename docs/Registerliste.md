@@ -2,6 +2,8 @@
 
 Ermittelt im November 2026 durch Register-Scans (`tools/clima_scan.py`) und gezieltes Umstellen am Regler.
 
+Ergänzt im Dezember 2026 an einem **COSMO CWR7** (Firmware 2.0 R6), der dasselbe Protokoll und dieselben Register hat. Vollständige Zuordnung der Einstellparameter: [`Parameterliste.md`](Parameterliste.md).
+
 **bestätigt** = durch Umstellen, Schreiben oder Vergleich mit dem Display belegt · **vermutet** = nicht gesichert
 
 ## Anschluss und Protokoll
@@ -22,7 +24,7 @@ Der USB-Port kann nur von **einem** Host gleichzeitig genutzt werden.
 
 `0–59`, `80–97`, `100–135`, `400–459`, `700–741`, `784–825`, `1000–1799`
 
-`60–79`, `98–99` und alles andere bis 999 liefern eine Fehlerantwort. Jedes nicht lesbare Register kostet beim Abfragen rund 1 s Timeout. Oberhalb von 1799 nicht getestet.
+`60–79`, `98–99`, **`742–783`** und alles andere bis 999 werden nicht beantwortet (Timeout). R742–783 antwortet auch einzeln gelesen nicht – unabhängig davon, welches Zeitprogramm aktiv ist. Jedes nicht lesbare Register kostet beim Abfragen rund 1 s Timeout. Oberhalb von 1799 nicht getestet.
 
 | Bereich | Inhalt |
 |---|---|
@@ -51,7 +53,8 @@ Die Reglerzeit lief beim Test rund 11 min nach. Ob und wie man sie per Modbus st
 | Reg | FC | Inhalt | Skalierung | Status |
 |---|---|---|---|---|
 | R6 | 03/16 | Betriebsart (Low-Byte): 0 Zeitprogramm, 1 Tag, 2 Nacht, 3 Aus | roh | bestätigt |
-| R6 Bit 12 | 03 | Statusflagge (Rohwert 4097 statt 1), wahrscheinlich „Wochenprogramm steht auf Tag“ – nie mitschreiben | Bit | vermutet |
+| R6 Bit 12 | 03 | Zeitprogramm steht gerade auf **Tag** (am CWR7 beim Wechsel Tag → Nacht um 22:00 gefallen) – nie mitschreiben | Bit | bestätigt |
+| R6 Bit 8 | 03 | **Zeitprogramm 2 ausgewählt** (Haken im Menü Zeitprogramme). Beim Umsetzen auf Programm 1: 0x0100 → 0x0000 – nie mitschreiben | Bit | bestätigt |
 | R7 | 03/16 | Raum-Soll Tag | ×0,1 °C | bestätigt |
 | R8 | 03/16 | Raum-Soll Nacht | ×0,1 °C | bestätigt |
 | R46 | 03 | Raum-Soll **wirksam** (Tag / Nacht / Aus = 6,0 °C Frostschutz) | ×0,01 °C | bestätigt |
@@ -110,10 +113,33 @@ Der Mischer fährt in Impulsen von etwa 4 s. Bit 1/2 in R35 sind deshalb nur Mom
 
 | Bereich | Inhalt | Status |
 |---|---|---|
-| R700–R741 | Wochenprogramm 1: 7 Tage × 6 Register | vermutet |
-| R784–R825 | Wochenprogramm 2, gleich aufgebaut | vermutet |
+| R700–R741 | **Zeitprogramm 1**: 7 Tage (Mo … So) × 6 Register | bestätigt |
+| R742–R783 | nicht lesbar (Timeout) | – |
+| R784–R825 | **Kopie von Zeitprogramm 1**, wird zeitversetzt nachgezogen (s. u.) | bestätigt |
+| Zeitprogramm 2 | Speicherort unbekannt | offen |
 
-6 Register × 16 Bit = 96 Bit = 24 h in Viertelstunden. Die ersten 5 Tage (Mo–Fr) waren gleich, die letzten 2 anders. Bitreihenfolge und Polarität sind noch nicht entschlüsselt.
+**Kodierung (bestätigt durch Bearbeiten am Display):**
+
+- 6 Register × 16 Bit = 96 Bit = 24 h in **Viertelstunden**. Register 1 eines Tages = 00:00–04:00, Register 2 = 04:00–08:00 usw.
+- In jedem Register sind die **Bytes vertauscht**: erst High- und Low-Byte tauschen, dann ist **Bit 0 die früheste Viertelstunde**.
+- Bit = 1 → Tagtemperatur, Bit = 0 → Nachttemperatur.
+
+Beispiel Montag 06:00–22:00:
+
+| Reg | roh | Bytes getauscht | Bedeutung |
+|---|---|---|---|
+| R700 | `0x0000` | `0x0000` | 00:00–04:00 Nacht |
+| R701 | `0x00FF` | `0xFF00` | Bit 8–15 → 06:00–08:00 Tag |
+| R702 | `0xFFFF` | `0xFFFF` | 08:00–12:00 Tag |
+| R703 | `0xFFFF` | `0xFFFF` | 12:00–16:00 Tag |
+| R704 | `0xFFFF` | `0xFFFF` | 16:00–20:00 Tag |
+| R705 | `0xFF00` | `0x00FF` | Bit 0–7 → 20:00–22:00 Tag |
+
+Werkseinstellung laut Anleitung – Programm 1: Mo–Fr 05:00–07:30 und 13:30–22:00, Sa–So 07:00–22:00; Programm 2: Mo–Fr 06:00–22:00, Sa–So 07:00–23:00.
+
+**R784–R825:** War im Auslieferungszustand identisch mit Programm 1, obwohl Programm 2 aktiv war – ist also nicht Programm 2. Beim Bearbeiten am Display ändern sich R700–741 sofort. Beim Kopieren eines Tages und beim Bearbeiten von Samstag wurde R784–825 sofort mitgeschrieben, die Änderungen am Montag erst einige Minuten später. Vermutlich eine Sicherungskopie (EEPROM-Abbild) von Programm 1.
+
+**Hinweis für Scanner:** Blockweises Lesen über die Grenze R741/R742 schlägt komplett fehl – Blöcke an R741 enden lassen.
 
 ### Einstellparameter (R1000–R1799)
 
@@ -139,11 +165,25 @@ R1200–R1399 enthält fast nur 1 / 257 (`0x0101`) / 289 (`0x0121`) / 322 (`0x01
 
 | Reg | Wert beim Test | Bemerkung |
 |---|---|---|
-| R3 | 101 | konstant |
-| R4 | 221 | konstant |
+| R3 | 101 | Modell (liest auch die Seltron-Update-App) |
+| R4 | 221 / 206 | Firmware-Version: 206 = „2.0 R6“ am CWR7 (Menü Info) |
 | R26 | 20728 (`0x50F8`) | konstant |
-| R29 | 1 | konstant |
-| R400 | 14157 (`0x374D`) | zählt sehr langsam hoch |
+| R29 | 1 / 257 | **Bit 8 = ungelesene Meldung** (graues Warndreieck); fällt beim Öffnen von „Meldungen“ (bestätigt am CWR7) |
+| R400 | 14157 / 19655 | **Betriebsstunden Pumpe R1** in h (am CWR7 gegen Display bestätigt, zählt zur vollen Stunde) |
+
+## Firmware-Update-Befehle (aus der App „Seltron Upgrade“)
+
+Die Android-App `eu.seltron.firmwareupdate` ist ein reiner Firmware-Updater und kennt weder Parameter noch Zeitprogramme. Sie nutzt nur diese Rahmen:
+
+| Rahmen | Bedeutung |
+|---|---|
+| `:80030004000178` | R4 lesen (Version) |
+| `:80030003000179` | R3 lesen (Modell) |
+| `:80037D000010F0` | R32000–R32015 lesen: Device Configuration Table (Hersteller, Gerätefamilie, Geräte-ID) |
+| `:80107D0800030605E707D9000A0C` | ⚠️ **Regler in den Bootloader (DFU) schicken** – niemals senden |
+| `:80107D0800030605E707D9000115` | ⚠️ dto. |
+
+Die Geräteliste der App führt u. a. `WITA/BRV: AHD20` und `COSMO: CWR7_E723681CSM` als „Compact Controller“.
 
 ## Schreiben
 
