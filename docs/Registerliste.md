@@ -150,6 +150,8 @@ Werkseinstellung laut Anleitung – Programm 1: Mo–Fr 05:00–07:30 und 13:30�
 
 **R784–R825:** War im Auslieferungszustand identisch mit Programm 1, obwohl Programm 2 aktiv war – ist also nicht Programm 2. Beim Bearbeiten am Display ändern sich R700–741 sofort. Beim Kopieren eines Tages und beim Bearbeiten von Samstag wurde R784–825 sofort mitgeschrieben, die Änderungen am Montag erst einige Minuten später. Vermutlich eine Sicherungskopie (EEPROM-Abbild) von Programm 1.
 
+**Schreiben (getestet 04.12.2026 am CWR7):** Zeitprogramm-Register lassen sich wie die übrigen mit **FC16, 1 Register** schreiben. R741 `0xFF0F` → `0xFFFF` (Sonntag Tag bis 24:00) wurde sofort zurückgelesen, am Display angezeigt und überstand einen Stromausfall des Reglers. Ein FC16-Rahmen, der gesendet wird, während noch eine Leseanfrage läuft, geht verloren – vor dem Schreiben den Bus wirklich frei werden lassen und immer zurücklesen.
+
 **Hinweis für Scanner:** Blockweises Lesen über die Grenze R741/R742 schlägt komplett fehl – Blöcke an R741 enden lassen.
 
 ### Einstellparameter (R1000–R1799)
