@@ -5,7 +5,7 @@ Ermittelt am 03.12.2026 an einem **COSMO CWR7** (baugleich Seltron AHD20 / Envir
 ## Aufbau
 
 - **Register = Gruppenbasis + (Parameternummer − 1)**
-- **Minimum = Register + 400**, **Maximum = Register + 600**
+- **Minimum = Register + 400**, **Maximum = Register + 600**, **Werkseinstellung = Register + 800** (R1800–R1999)
 - Werte sind int16 mit Vorzeichen. Nachkommastellen stecken im Faktor (z. B. Steilheit 110 = 1,10).
 - Auswahllisten sind Indizes 0 … n in der Reihenfolge der Anleitung.
 
@@ -18,6 +18,8 @@ Ermittelt am 03.12.2026 an einem **COSMO CWR7** (baugleich Seltron AHD20 / Envir
 | P2 | Benutzer – Heizkreis | R1080 |
 | P3 | Benutzer – Energiequelle | R1100 |
 | F1 | Estrichtrocknung | R1120 |
+
+Über die Werkseinstellung in R1800–R1999 lässt sich ablesen, was der Installateur verstellt hat. Am Beispielgerät: S1.3 Drehrichtung Stellmotor (0 → 1) und P2.1 Steilheit (1,00 → 1,10). Die Werkseinstellungen in R1800+ stimmen bis auf die Steilheit (Anleitung 0,5, Register 1,00 – COSMO-Vorbelegung?) mit der Anleitung überein.
 
 Die Werte unten sind die eines Beispielgeräts (Werkseinstellung, kaum verändert), nicht allgemeingültig.
 

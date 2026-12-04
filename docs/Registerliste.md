@@ -24,7 +24,18 @@ Der USB-Port kann nur von **einem** Host gleichzeitig genutzt werden.
 
 `0–59`, `80–97`, `100–135`, `400–459`, `700–741`, `784–825`, `1000–1799`
 
-`60–79`, `98–99`, **`742–783`** und alles andere bis 999 werden nicht beantwortet (Timeout). R742–783 antwortet auch einzeln gelesen nicht – unabhängig davon, welches Zeitprogramm aktiv ist. Jedes nicht lesbare Register kostet beim Abfragen rund 1 s Timeout. Oberhalb von 1799 nicht getestet.
+`60–79`, `98–99`, **`742–783`** und alles andere bis 999 werden nicht beantwortet (Timeout). R742–783 antwortet auch einzeln gelesen nicht – unabhängig davon, welches Zeitprogramm aktiv ist.
+
+Oberhalb von 1799 (am CWR7 im Dezember 2026 abgetastet, R1800–9999 in 20er-, R10000–65535 in 40er-Schritten, nur FC03):
+
+| Bereich | Inhalt | Status |
+|---|---|---|
+| R1800–R1999 | **Werkseinstellungen** der Parameter (Register + 800, s. [`Parameterliste.md`](Parameterliste.md)) | bestätigt |
+| R4000–R4119 | fast nur 0; in R4080–R4088 steht ein Modbus-ASCII-Text `:04030000000366\r\n` (je Register 2 Zeichen, Low-Byte zuerst) – vermutlich ein Sende-/Empfangspuffer des Reglers (Abfrage an Slave 4, z. B. Raumgerät) | vermutet |
+| R32000–R32015 | Gerätekennung (DCT) laut Update-App – im normalen Betrieb **keine Antwort** | – |
+| sonst | keine Antwort | – |
+
+Zeitprogramm 2 wurde in keinem lesbaren Bereich gefunden. Jedes nicht lesbare Register kostet beim Abfragen rund 1 s Timeout. Oberhalb von 1799 nicht getestet.
 
 | Bereich | Inhalt |
 |---|---|
@@ -116,7 +127,7 @@ Der Mischer fährt in Impulsen von etwa 4 s. Bit 1/2 in R35 sind deshalb nur Mom
 | R700–R741 | **Zeitprogramm 1**: 7 Tage (Mo … So) × 6 Register | bestätigt |
 | R742–R783 | nicht lesbar (Timeout) | – |
 | R784–R825 | **Kopie von Zeitprogramm 1**, wird zeitversetzt nachgezogen (s. u.) | bestätigt |
-| Zeitprogramm 2 | Speicherort unbekannt | offen |
+| Zeitprogramm 2 | per Modbus nicht gefunden (weder R742–783 noch oberhalb R1799) | offen |
 
 **Kodierung (bestätigt durch Bearbeiten am Display):**
 
