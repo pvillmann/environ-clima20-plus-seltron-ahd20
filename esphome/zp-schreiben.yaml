@@ -1,0 +1,108 @@
+# Zeitprogramm 1 (R700-741) lesen und schreiben. Kodierung in zp.h.
+# HA-Aktion zeitprogramm_tag_schreiben(tag 0=Mo ... 6=So, zeiten "07:00-23:00" bzw. "05:00-07:30,13:30-22:00", "" = nur Nacht).
+# Schreibt nur geänderte Register (roher FC16, 1 Register), jedes mit Zurücklesen. Entfernen: packages-Zeile löschen.
+esphome:
+  includes:
+    - zp.h
+
+globals:
+  - id: zp_target
+    type: std::array<uint16_t, 6>
+  - id: zp_base
+    type: int
+  - id: zp_need
+    type: bool
+  - id: zp_fail
+    type: int
+
+api:
+  actions:
+    - action: zeitprogramm_tag_schreiben
+      variables:
+        tag: int
+        zeiten: string
+      then:
+        - script.execute: { id: zp_day, tag: !lambda 'return tag;', zeiten: !lambda 'return zeiten;' }
+
+script:
+  - id: zp_day
+    mode: queued
+    max_runs: 7
+    parameters: { tag: int, zeiten: string }
+    then:
+      - lambda: |-
+          uint16_t t[6];
+          if (tag < 0 || tag > 6 || !zp_encode(zeiten, t)) {
+            ESP_LOGW("zp_write", "ABGELEHNT: Tag %d, Zeiten '%s' (Tag 0-6, Raster 15 min, z. B. 07:00-23:00)", tag, zeiten.c_str());
+            id(zp_day).stop();
+            return;
+          }
+          for (int i = 0; i < 6; i++) id(zp_target)[i] = t[i];
+          id(zp_base) = 700 + 6 * tag;
+          id(zp_fail) = 0;
+          id(scan_enable).turn_off();   // Scans belegen den Bus, ein FC16 dazwischen geht verloren (Test 04.12.)
+          id(hoch_enable).turn_off();
+          ESP_LOGW("zp_write", "Tag %d (R%d-R%d) soll: %s", tag, id(zp_base), id(zp_base) + 5, zeiten.c_str());
+      - repeat:
+          count: 6
+          then:
+            - lambda: |-
+                uint16_t cur;
+                int reg = id(zp_base) + iteration;
+                id(zp_need) = !(id(clima_modbus)->get_register(reg, cur) && cur == id(zp_target)[iteration]);
+            - wait_until:
+                condition:
+                  lambda: 'return !id(zp_need) || millis() - id(clima_last_rx_ms) > 1500;'
+                timeout: 45s
+            - lambda: |-
+                if (!id(zp_need)) return;
+                uint16_t r = id(zp_base) + iteration, v = id(zp_target)[iteration];
+                uint8_t b[9] = {0x80, 0x10, (uint8_t)(r >> 8), (uint8_t) r, 0x00, 0x01, 0x02, (uint8_t)(v >> 8), (uint8_t) v};
+                uint8_t lrc = 0; for (uint8_t x : b) lrc += x; lrc = (uint8_t)(0x100 - lrc);
+                char buf[40];
+                int n = snprintf(buf, sizeof(buf), ":%02X%02X%02X%02X%02X%02X%02X%02X%02X%02X\r\n", b[0],b[1],b[2],b[3],b[4],b[5],b[6],b[7],b[8],lrc);
+                ESP_LOGW("zp_write", "SCHREIBE R%u = 0x%04X", r, v);
+                id(clima_uart)->write_array((const uint8_t *) buf, n);
+            - delay: 3s
+            - lambda: 'if (id(zp_need)) id(clima_modbus)->read_registers(id(zp_base) + iteration, 1);'
+            - wait_until:
+                condition:
+                  lambda: |-
+                    uint16_t cur;
+                    return !id(zp_need) || (id(clima_modbus)->get_register(id(zp_base) + iteration, cur) && cur == id(zp_target)[iteration]);
+                timeout: 20s
+            - lambda: |-
+                if (!id(zp_need)) return;
+                uint16_t cur = 0; int reg = id(zp_base) + iteration;
+                if (id(clima_modbus)->get_register(reg, cur) && cur == id(zp_target)[iteration]) ESP_LOGW("zp_write", "OK R%d = 0x%04X", reg, cur);
+                else { id(zp_fail)++; ESP_LOGW("zp_write", "FEHLER R%d: gelesen 0x%04X, soll 0x%04X", reg, cur, id(zp_target)[iteration]); }
+      - lambda: 'ESP_LOGW("zp_write", "Tag fertig, %d Fehler", id(zp_fail));'
+      - script.execute: zp_refresh
+
+  # Programm 1 lesen (7 Blöcke à 6, nie über R741 hinaus) und als Text je Tag veröffentlichen
+  - id: zp_refresh
+    mode: restart
+    then:
+      - lambda: 'for (int d = 0; d < 7; d++) id(clima_modbus)->read_registers(700 + 6 * d, 6);'
+      - delay: 20s
+      - lambda: |-
+          text_sensor::TextSensor *ts[7] = {id(zp_mo), id(zp_di), id(zp_mi), id(zp_do), id(zp_fr), id(zp_sa), id(zp_so)};
+          for (int d = 0; d < 7; d++) {
+            uint16_t r[6]; bool ok = true;
+            for (int i = 0; i < 6; i++) ok &= id(clima_modbus)->get_register(700 + 6 * d + i, r[i]);
+            if (ok) ts[d]->publish_state(zp_decode(r));
+          }
+
+interval:
+  - interval: 5min
+    then:
+      - script.execute: zp_refresh
+
+text_sensor:
+  - { platform: template, id: zp_mo, name: "Zeitprogramm 1 Mo", icon: mdi:calendar-clock }
+  - { platform: template, id: zp_di, name: "Zeitprogramm 1 Di", icon: mdi:calendar-clock }
+  - { platform: template, id: zp_mi, name: "Zeitprogramm 1 Mi", icon: mdi:calendar-clock }
+  - { platform: template, id: zp_do, name: "Zeitprogramm 1 Do", icon: mdi:calendar-clock }
+  - { platform: template, id: zp_fr, name: "Zeitprogramm 1 Fr", icon: mdi:calendar-clock }
+  - { platform: template, id: zp_sa, name: "Zeitprogramm 1 Sa", icon: mdi:calendar-clock }
+  - { platform: template, id: zp_so, name: "Zeitprogramm 1 So", icon: mdi:calendar-clock }
