@@ -110,15 +110,16 @@ Die Reglerzeit lief beim Test rund 11 min nach. Ob und wie man sie per Modbus st
 
 Die Wirkung ist nach 4–13 s sichtbar. Die Mischer-Handbits wurden **nicht** geschrieben.
 
-Der Mischer fährt in Impulsen von etwa 4 s. Bit 1/2 in R35 sind deshalb nur Momentaufnahmen und taugen nicht als Mischerstellung.
+Der Mischer fährt in Impulsen von 1–4 s. Bit 1/2 in R35 sind deshalb nur Momentaufnahmen und taugen nicht als Mischerstellung. Mit R104 (Impulsdauer) und R35/R103 (Richtung) lässt sich die Bewegung aufsummieren: Messung 06.12.2026, 6 h bei gleichmäßiger Last, Abfrage alle 2 s: 24 Impulse, 20 s AUF, 20 s ZU, netto 0. Die absolute Stellung braucht zusätzlich die Laufzeit des Stellmotors und einen Nullpunkt (z. B. nach Betriebsart Aus).
 
 ### Mischer-Regelung
 
 | Reg | FC | Inhalt | Status |
 |---|---|---|---|
-| R101, R103 | 03 | Stellgröße Mischer, ca. −7 … +7 (plus = AUF, minus = ZU; Betriebsart Aus → −7) | vermutet |
-| R102 | 03 | wechselt 0 / 1 / 2 / −1 im Mischertakt | offen |
-| R104 | 03 | Taktzähler (~14 s) | vermutet |
+| R101 | 03 | Regelanteil aus der Vorlauf-Abweichung (Soll − Ist +1 K → ca. +1; −1 K → ca. −1) | vermutet |
+| R102 | 03 | Korrekturanteil (−3 … +2 beobachtet) | vermutet |
+| R103 | 03 | Stellgröße Mischer = **R101 − R102** (11 194 von 11 199 Stichproben). Vorzeichen = Richtung des nächsten Impulses (+ AUF / − ZU, 22 von 24 Impulsen); Betriebsart Aus → −7 | bestätigt (Identität), Richtung vermutet |
+| R104 | 03 | **Restdauer des laufenden Mischer-Impulses in s** (springt auf 1 … 4, zählt im Sekundentakt auf 0; sonst 0) | bestätigt |
 
 ### Wochenprogramme
 
